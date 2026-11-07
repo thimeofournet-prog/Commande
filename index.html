@@ -48,6 +48,9 @@ input,select,textarea{width:100%;padding:10px;border:1px solid var(--line);borde
 .fp summary{font-weight:700;cursor:pointer;padding:4px 0}
 .chk{display:flex;align-items:center;gap:12px;margin:0;padding:9px 0;font-size:16px;color:var(--ink)}
 .chk input{width:24px;height:24px;padding:0;flex:none}
+.seg{display:flex;gap:8px;margin-bottom:12px}
+.seg button{flex:1;padding:10px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--mute);font:inherit;font-weight:700}
+.seg button.on{background:var(--blue);border-color:var(--blue);color:#fff}
 .tg:disabled{opacity:.6}
 .tg.liv{background:var(--okbg);border-color:var(--green);color:var(--green)}
 .tg.no{background:var(--wbg);border-color:var(--warn);color:var(--warn)}
@@ -93,14 +96,16 @@ const ART=[
  {id:'rugby',nom:'Polo rugby manches longues',prix:50,cout:38.4,cols:['Rayé bleu / blanc']},
  {id:'sweat',nom:'Sweat à capuche',prix:45,cout:31.2,cols:['Rose','Bleu marine','Bleu','Rouge']}];
 const TAILLES=['XS','S','M','L','XL','XXL'];
+const KIDS=['3/4 ans','5/6 ans','7/8 ans','9/11 ans','12/13 ans'],SORT=[...KIDS,...TAILLES],PRIX_ENF=35;
+const prix=l=>(l.article=='sweat'&&KIDS.includes(l.taille))?PRIX_ENF:A(l.article).prix;
 const A=id=>ART.find(a=>a.id===id)||ART[2];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const eur=n=>n.toLocaleString('fr-FR')+' €';
-const lt=l=>(A(l.article).prix+(l.prenom?5:0))*l.qte;
+const lt=l=>(prix(l)+(l.prenom?5:0))*l.qte;
 const FRAIS=45,NB=26;
 const eur2=n=>n.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
-const lp=l=>(A(l.article).prix-A(l.article).cout+(l.prenom?5:0))*l.qte;
+const lp=l=>(prix(l)-A(l.article).cout+(l.prenom?5:0))*l.qte;
 const ot=o=>o.lignes.reduce((s,l)=>s+lt(l),0);
 
 let orders=[],tab=1,draft=null,q='',F={statut:'',classe:'',article:'',taille:'',couleur:'',grp:''};
@@ -185,18 +190,20 @@ function panel(){
   <label>Statut</label><select data-f="statut">${opts('statut',[['np','À payer'],['p','Payées'],['nl','À remettre'],['l','Remises']])}</select>
   <label>Classe</label><select data-f="classe">${opts('classe',cl)}</select>
   <label>Article</label><select data-f="article">${opts('article',ART.map(a=>[a.id,a.nom]))}</select>
-  <div class="row"><div><label>Taille</label><select data-f="taille">${opts('taille',TAILLES.map(t=>[t,t]))}</select></div>
+  <div class="row"><div><label>Taille</label><select data-f="taille">${opts('taille',SORT.map(t=>[t,t]))}</select></div>
   <div><label>Couleur</label><select data-f="couleur">${opts('couleur',ALLCOLS.map(c=>[c,c]))}</select></div></div>
   <label>Grouper par</label><select data-f="grp"><option value="">Ne pas grouper</option>${[['taille','Taille'],['couleur','Couleur'],['article','Article'],['classe','Classe'],['statut','Paiement'],['livre','Remise']].map(([v,t])=>`<option value="${v}" ${F.grp==v?'selected':''}>${t}</option>`).join('')}</select>
   <button class="btn" id="reset" style="width:100%;margin-top:12px">Tout réinitialiser</button></details>`;
 }
 function setTab(n){
   tab=n;$('#t1').className=n==1?'on':'';$('#t2').className=n==2?'on':'';
-  $('#app').innerHTML=n==1?`<div class="tools"><input id="q" placeholder="Chercher un nom ou une classe" value="${esc(q)}"></div>${panel()}<div id="list"></div>`:`${panel()}<div id="tot"></div>`;
+  $('#app').innerHTML=n==1?`<div class="tools"><input id="q" placeholder="Chercher un nom ou une classe" value="${esc(q)}"></div><div class="seg" id="seg">${[['','Toutes'],['np','À payer'],['p','Payées']].map(([v,t])=>`<button data-st="${v}" class="${F.statut==v?'on':''}">${t}</button>`).join('')}</div>${panel()}<div id="list"></div>`:`${panel()}<div id="tot"></div>`;
   setStatus();refresh();
 }
 function refresh(){
   stats();
+  document.querySelectorAll('#seg button').forEach(b=>b.className=b.dataset.st==F.statut?'on':'');
+  const ss=document.querySelector('select[data-f="statut"]');if(ss)ss.value=F.statut;
   const fc=$('#fcount');if(fc)fc.textContent=nF()?'('+nF()+')':'';
   if(tab==1){const l=$('#list');if(l)l.innerHTML=list()}
   else{const t=$('#tot');if(t)t.innerHTML=totals()}
@@ -218,7 +225,7 @@ function gkey(o,l){
   switch(F.grp){case 'taille':return l.taille;case 'couleur':return l.couleur;case 'article':return A(l.article).nom;
     case 'classe':return o.classe||'Sans classe';case 'statut':return o.paye?'Payé':'À payer';case 'livre':return o.livre?'Remis':'À remettre'}
 }
-const gsort=(a,b)=>F.grp=='taille'?TAILLES.indexOf(a)-TAILLES.indexOf(b):a.localeCompare(b,'fr');
+const gsort=(a,b)=>F.grp=='taille'?SORT.indexOf(a)-SORT.indexOf(b):a.localeCompare(b,'fr');
 function list(){
   const r=rows();
   if(!r.length)return `<div class="empty">${orders.length?'Aucune commande ne correspond.':'Aucune commande pour l’instant.<br>Touche « Nouvelle commande » quand un coupon est rendu.'}</div>`;
@@ -239,7 +246,7 @@ function grouped(r){
 }
 function qtyTable(items,title,tot){
   const m={};items.forEach(({l})=>{const k=[l.article,l.taille,l.couleur].join('|');m[k]=(m[k]||0)+l.qte});
-  const ks=Object.keys(m).sort((x,y)=>ART.findIndex(a=>a.id==x.split('|')[0])-ART.findIndex(a=>a.id==y.split('|')[0])||TAILLES.indexOf(x.split('|')[1])-TAILLES.indexOf(y.split('|')[1])||x.localeCompare(y));
+  const ks=Object.keys(m).sort((x,y)=>ART.findIndex(a=>a.id==x.split('|')[0])-ART.findIndex(a=>a.id==y.split('|')[0])||SORT.indexOf(x.split('|')[1])-SORT.indexOf(y.split('|')[1])||x.localeCompare(y));
   return `<table style="margin-bottom:12px"><tr><th colspan="3">${esc(title)}</th><th class="n">${tot}</th></tr>`+
     ks.map(k=>{const[a,t,c]=k.split('|');return `<tr><td>${A(a).nom}</td><td>${t}</td><td>${esc(c)}</td><td class="n">${m[k]}</td></tr>`}).join('')+'</table>';
 }
@@ -266,9 +273,9 @@ function totals(){
 const newLine=()=>({article:'sweat',taille:'M',couleur:'Rose',prenom:'',qte:1});
 function lineHtml(l,i){
   const a=A(l.article);
-  return `<div class="line" data-i="${i}"><div class="row"><select data-k="article">${ART.map(x=>`<option value="${x.id}" ${x.id==l.article?'selected':''}>${x.nom} (${x.prix} €)</option>`).join('')}</select>
+  return `<div class="line" data-i="${i}"><div class="row"><select data-k="article">${ART.map(x=>`<option value="${x.id}" ${x.id==l.article?'selected':''}>${x.nom} (${x.prix} €${x.id=='sweat'?', enfant '+PRIX_ENF+' €':''})</option>`).join('')}</select>
   ${draft.lignes.length>1?`<button class="btn d" data-rm="${i}" style="flex:0 0 48px;padding:8px">✕</button>`:''}</div>
-  <div class="row"><select data-k="taille">${TAILLES.map(t=>`<option ${t==l.taille?'selected':''}>${t}</option>`).join('')}</select>
+  <div class="row"><select data-k="taille">${l.article=='sweat'?`<optgroup label="Enfant (${PRIX_ENF} €)">${KIDS.map(t=>`<option ${t==l.taille?'selected':''}>${t}</option>`).join('')}</optgroup><optgroup label="Adulte (${A('sweat').prix} €)">`:''}${TAILLES.map(t=>`<option ${t==l.taille?'selected':''}>${t}</option>`).join('')}${l.article=='sweat'?'</optgroup>':''}</select>
   <select data-k="couleur">${a.cols.map(c=>`<option ${c==l.couleur?'selected':''}>${c}</option>`).join('')}</select></div>
   <div class="row"><input data-k="prenom" placeholder="PRÉNOM (+5 €), facultatif" value="${esc(l.prenom)}" style="text-transform:uppercase">
   <div class="qty"><button class="btn" data-q="-1" data-i="${i}">−</button><b>${l.qte}</b><button class="btn" data-q="1" data-i="${i}">+</button></div></div></div>`;
@@ -312,6 +319,7 @@ document.addEventListener('click',e=>{
   else if(t.dataset.edit){const o=find(t.dataset.edit);if(!o)return;if(!canWrite){toast('Lecture seule : tu ne peux pas modifier.');return}draft=JSON.parse(JSON.stringify(o));form()}
   else if(t.dataset.pay){const o=find(t.dataset.pay);if(o)patch(o,{paye:!o.paye})}
   else if(t.dataset.liv){const o=find(t.dataset.liv);if(o)patch(o,{livre:!o.livre})}
+  else if(t.dataset.st!==undefined){F.statut=t.dataset.st;refresh()}
   else if(t.id=='reset'){F={statut:'',classe:'',article:'',taille:'',couleur:'',grp:''};q='';setTab(tab)}
   else if(t.id=='cancel')closeForm();
   else if(t.id=='addl'){readBase();draft.lignes.push(newLine());form()}
@@ -354,7 +362,7 @@ document.addEventListener('change',e=>{
   if(el.dataset.f){F[el.dataset.f]=el.value;refresh();return}
   const k=el.dataset.k;if(!draft||!k||k=='prenom')return;
   const l=draft.lignes[+el.closest('.line').dataset.i];l[k]=el.value;
-  if(k=='article'){readBase();l.couleur=A(l.article).cols[0];form()}
+  if(k=='article'){readBase();l.couleur=A(l.article).cols[0];if(l.article!='sweat'&&KIDS.includes(l.taille))l.taille='M';form()}
   else $('#ftot').textContent=eur(ot(draft));
 });
 setTab(1);setStatus();initShared();
