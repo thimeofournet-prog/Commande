@@ -80,6 +80,7 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
     <div class="stat"><b id="sT">0 €</b><span>total</span></div>
     <div class="stat"><b id="sR">0 €</b><span>reste à encaisser</span></div>
   </div>
+  <div class="stats"><div class="stat"><b id="sP">0 €</b><span>profit total</span></div><div class="stat"><b id="sPP">0 €</b><span>profit par personne (÷26)</span></div></div>
 </header>
 <nav><button id="t1" class="on">Commandes</button><button id="t2">Totaux</button></nav>
 <main id="app"></main><div id="toast" role="status" style="display:none;position:fixed;left:14px;right:14px;bottom:calc(84px + env(safe-area-inset-bottom,0px));background:#12213a;color:#fff;padding:12px 14px;border-radius:12px;z-index:30;text-align:center"></div>
@@ -88,15 +89,18 @@ label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
 
 <script>
 const ART=[
- {id:'polo',nom:'Polo manches courtes',prix:40,cols:['Bleu marine']},
- {id:'rugby',nom:'Polo rugby manches longues',prix:50,cols:['Rayé bleu / blanc']},
- {id:'sweat',nom:'Sweat à capuche',prix:45,cols:['Rose','Bleu marine','Bleu','Rouge']}];
+ {id:'polo',nom:'Polo manches courtes',prix:40,cout:30,cols:['Bleu marine']},
+ {id:'rugby',nom:'Polo rugby manches longues',prix:50,cout:38.4,cols:['Rayé bleu / blanc']},
+ {id:'sweat',nom:'Sweat à capuche',prix:45,cout:31.2,cols:['Rose','Bleu marine','Bleu','Rouge']}];
 const TAILLES=['XS','S','M','L','XL','XXL'];
 const A=id=>ART.find(a=>a.id===id)||ART[2];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const eur=n=>n.toLocaleString('fr-FR')+' €';
 const lt=l=>(A(l.article).prix+(l.prenom?5:0))*l.qte;
+const FRAIS=45,NB=26;
+const eur2=n=>n.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+const lp=l=>(A(l.article).prix-A(l.article).cout+(l.prenom?5:0))*l.qte;
 const ot=o=>o.lignes.reduce((s,l)=>s+lt(l),0);
 
 let orders=[],tab=1,draft=null,q='',F={statut:'',classe:'',article:'',taille:'',couleur:'',grp:''};
@@ -161,6 +165,8 @@ function setStatus(){
 function stats(){
   const t=orders.reduce((s,o)=>s+ot(o),0),r=orders.filter(o=>!o.paye).reduce((s,o)=>s+ot(o),0);
   $('#sN').textContent=orders.length;$('#sT').textContent=eur(t);$('#sR').textContent=eur(r);
+  const p=orders.reduce((x,o)=>x+o.lignes.reduce((y,l)=>y+lp(l),0),0)-FRAIS;
+  $('#sP').textContent=eur2(p);$('#sPP').textContent=eur2(p/NB);
 }
 const CLASSES=[
  ['Collège',['4ème','3ème']],
